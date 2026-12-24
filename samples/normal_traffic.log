@@ -1,0 +1,6 @@
+﻿2026-12-24T09:15:10+03:00 sshd[301]: Accepted password for aktif_operator from 10.10.2.15 port 49110 ssh2
+2026-12-24T10:42:33+03:00 sshd[305]: Accepted password for scada_uzmani from 10.10.2.22 port 49205 ssh2
+2026-12-24T11:05:00+03:00 sshd[310]: Failed password for bakim_ekibi from 192.168.1.40 port 49312 ssh2
+2026-12-24T11:05:12+03:00 sshd[310]: Accepted password for bakim_ekibi from 192.168.1.40 port 49312 ssh2
+2026-12-24T14:20:45+03:00 sshd[318]: Accepted password for ag_yoneticisi from 10.10.1.5 port 49501 ssh2
+2026-12-24T16:50:19+03:00 sshd[325]: Accepted password for aktif_operator from 10.10.2.15 port 49610 ssh2
