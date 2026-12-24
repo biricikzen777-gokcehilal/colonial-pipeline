@@ -6,12 +6,12 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# Kural 1 icin izleme listesi (pasif/eski hesaplar)
+# Kural 1 icin izleme listesi (kucuk harf normalize edilmis pasif/eski hesaplar)
 INACTIVE_USERS = {"eski_vpn_user", "legacy_admin", "test_vpn"}
 
-# Kural 2 icin esik degerleri
+# Kural 2 icin esik degerleri (v2: dagitik ve yavaslatilmis saldirilara karsi genisletildi)
 BRUTE_FORCE_THRESHOLD = 3
-TIME_WINDOW_SECONDS = 300
+TIME_WINDOW_SECONDS = 3600  # 1 saatlik kayan pencere
 
 # Kural 3 icin kurumsal guvenli IP bloklari ve mesai saatleri
 TRUSTED_NETWORKS = [
@@ -21,16 +21,13 @@ TRUSTED_NETWORKS = [
 WORK_START_HOUR = 8
 WORK_END_HOUR = 19
 
-# OpenSSH Failed/Accepted log satirlarini ayristiran Regex
 LOG_PATTERN = re.compile(
     r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?"
     r".*?(?P<status>Failed|Accepted)\s+password\s+for\s+(?:invalid\s+user\s+)?"
     r"(?P<user>[\w.-]+)\s+from\s+(?P<ip>\d{1,3}(?:\.\d{1,3}){3})\s+port\s+(?P<port>\d+)"
 )
 
-
 def parse_timestamp(ts_str: str | None) -> datetime:
-    """Log satirindaki zaman damgasini datetime nesnesine cevirir."""
     if not ts_str:
         return datetime.now().astimezone()
     cleaned = ts_str.strip().replace(" ", "T")
@@ -42,9 +39,7 @@ def parse_timestamp(ts_str: str | None) -> datetime:
     except ValueError:
         return datetime.now().astimezone()
 
-
 def parse_line(line: str) -> dict | None:
-    """Tek bir log satirini ayristirir; eslesmezse None dondurur."""
     match = LOG_PATTERN.search(line)
     if not match:
         return None
@@ -58,18 +53,14 @@ def parse_line(line: str) -> dict | None:
         "raw": line.strip(),
     }
 
-
 def is_untrusted_ip(ip_str: str) -> bool:
-    """IP adresinin bilinen kurumsal bloklar disinda olup olmadigini kontrol eder."""
     try:
         ip_obj = ipaddress.ip_address(ip_str)
         return not any(ip_obj in net for net in TRUSTED_NETWORKS)
     except ValueError:
         return True
 
-
 def create_alert(event: dict, rule_name: str, mitre_id: str, severity: str) -> dict:
-    """Yonerge Bolum 6 gereksinimlerine uygun JSON alarm nesnesi olusturur."""
     return {
         "timestamp": event["timestamp"].isoformat(),
         "source": event["ip"],
@@ -79,28 +70,29 @@ def create_alert(event: dict, rule_name: str, mitre_id: str, severity: str) -> d
         "evidence": event["raw"],
     }
 
-
 def analyze_logs(lines: list[str]) -> list[dict]:
-    """Log satirlarini sirayla isler ve tetiklenen alarmlari dondurur."""
     alerts: list[dict] = []
-    failed_attempts: dict[tuple[str, str], list[datetime]] = defaultdict(list)
+    # v2: Hem (ip, user) hem de dagitik saldirilar icin sadece user bazli takip
+    user_failed_attempts: dict[str, list[datetime]] = defaultdict(list)
 
     for line in lines:
         event = parse_line(line)
         if not event:
             continue
 
-        key = (event["ip"], event["user"])
+        norm_user = event["user"].lower()
         now = event["timestamp"]
+        cutoff = now - timedelta(seconds=TIME_WINDOW_SECONDS)
 
         if event["status"] == "Failed":
-            failed_attempts[key].append(now)
-            cutoff = now - timedelta(seconds=TIME_WINDOW_SECONDS)
-            failed_attempts[key] = [t for t in failed_attempts[key] if t >= cutoff]
+            user_failed_attempts[norm_user].append(now)
+            user_failed_attempts[norm_user] = [
+                t for t in user_failed_attempts[norm_user] if t >= cutoff
+            ]
 
         elif event["status"] == "Accepted":
-            # Kural 1: Pasif / eski hesabin aktiflesmesi (Imza / Liste)
-            if event["user"] in INACTIVE_USERS:
+            # Kural 1 (v2): Buyuk/kucuk harf duyarsiz pasif hesap kontrolu
+            if norm_user in INACTIVE_USERS:
                 alerts.append(
                     create_alert(
                         event,
@@ -110,9 +102,8 @@ def analyze_logs(lines: list[str]) -> list[dict]:
                     )
                 )
 
-            # Kural 2: Ardisik basarisiz deneme sonrasi basarili giris (Esik & Korelasyon)
-            cutoff = now - timedelta(seconds=TIME_WINDOW_SECONDS)
-            recent_fails = [t for t in failed_attempts[key] if t >= cutoff]
+            # Kural 2 (v2): Dagitik IP ve genisletilmis pencere (1 saat) brute force korelasyonu
+            recent_fails = [t for t in user_failed_attempts[norm_user] if t >= cutoff]
             if len(recent_fails) >= BRUTE_FORCE_THRESHOLD:
                 alerts.append(
                     create_alert(
@@ -122,9 +113,9 @@ def analyze_logs(lines: list[str]) -> list[dict]:
                         "CRITICAL",
                     )
                 )
-                failed_attempts[key].clear()
+                user_failed_attempts[norm_user].clear()
 
-            # Kural 3: Mesai disi saat veya bilinmeyen kaynak IP erisimi (Davranissal)
+            # Kural 3: Mesai disi saat veya bilinmeyen kaynak IP erisimi
             hour = now.hour
             outside_hours = hour < WORK_START_HOUR or hour >= WORK_END_HOUR
             if outside_hours or is_untrusted_ip(event["ip"]):
@@ -139,10 +130,9 @@ def analyze_logs(lines: list[str]) -> list[dict]:
 
     return alerts
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Colonial Pipeline (Olay 5) VPN/SSH Yetkisiz Erisim Tespit Araci"
+        description="Colonial Pipeline (Olay 5) VPN/SSH Yetkisiz Erisim Tespit Araci (v2)"
     )
     parser.add_argument("--input", required=True, help="Analiz edilecek log dosyasi yolu")
     parser.add_argument("--output", help="Alarmlarin kaydedilecegi JSON dosya yolu")
@@ -160,7 +150,6 @@ def main() -> None:
 
     if args.output:
         Path(args.output).write_text(output_json, encoding="utf-8")
-
 
 if __name__ == "__main__":
     main()
