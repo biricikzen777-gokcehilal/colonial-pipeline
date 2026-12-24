@@ -1,0 +1,39 @@
+﻿services:
+  vpn-ssh-target:
+    image: linuxserver/openssh-server:latest
+    container_name: cp_vpn_ssh_target
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Istanbul
+      - PASSWORD_ACCESS=true
+      - USER_NAME=eski_vpn_user
+      - USER_PASSWORD=Yaz2021!
+      - LOG_FILE=true
+    volumes:
+      - ./shared-logs:/config/logs
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.10
+    restart: "no"
+
+  log-collector:
+    image: alpine:3.20
+    container_name: cp_log_collector
+    command: ["sh", "-c", "tail -F /logs/openssh/current 2>/dev/null || sleep infinity"]
+    volumes:
+      - ./shared-logs:/logs:ro
+    networks:
+      lab_net:
+        ipv4_address: 172.28.0.20
+    depends_on:
+      - vpn-ssh-target
+    restart: "no"
+
+networks:
+  lab_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
