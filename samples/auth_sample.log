@@ -1,0 +1,17 @@
+﻿2026-12-24 22:52:55.532984497  Server listening on 0.0.0.0 port 2222.
+2026-12-24 22:52:55.533059112  Server listening on :: port 2222.
+2026-12-24 22:52:55.533062546  Connection to localhost (::1) 2222 port [tcp/*] succeeded!
+2026-12-24 22:52:55.539590700  Connection closed by ::1 port 53090 [preauth]
+2026-12-24 23:01:51.344452164  Failed password for eski_vpn_user from 172.28.0.99 port 52398 ssh2
+2026-12-24 23:01:56.750290662  Failed password for eski_vpn_user from 172.28.0.99 port 52398 ssh2
+2026-12-24 23:01:59.034687401  Failed password for eski_vpn_user from 172.28.0.99 port 52398 ssh2
+2026-12-24 23:01:59.040961055  Connection closed by authenticating user eski_vpn_user 172.28.0.99 port 52398 [preauth]
+2026-12-24 23:02:16.333956544  Failed password for eski_vpn_user from 172.28.0.99 port 35626 ssh2
+2026-12-24 23:02:17.948121677  Failed password for eski_vpn_user from 172.28.0.99 port 35626 ssh2
+2026-12-24 23:02:55.484618222  Failed password for eski_vpn_user from 172.28.0.99 port 35626 ssh2
+2026-12-24 23:02:55.486539114  Connection closed by authenticating user eski_vpn_user 172.28.0.99 port 35626 [preauth]
+2026-12-24 23:03:08.453882084  Accepted password for eski_vpn_user from 172.28.0.99 port 54434 ssh2
+2026-12-24 23:03:08.468940983  Attempt to write login records by non-root user (aborting)
+2026-12-24 23:03:48.567394238  Attempt to write login records by non-root user (aborting)
+2026-12-24 23:03:48.568798421  Received disconnect from 172.28.0.99 port 54434:11: disconnected by user
+2026-12-24 23:03:48.568800503  Disconnected from user eski_vpn_user 172.28.0.99 port 54434
